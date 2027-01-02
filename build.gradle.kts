@@ -321,6 +321,9 @@ compose.desktop {
                 //    appleID.set(providers.environmentVariable("NOTARIZATION_APPLE_ID"))
                 //    password.set(providers.environmentVariable("NOTARIZATION_PASSWORD"))
                 //}
+                // HINT: only used for arm64, there the app is always signed. Without the first line
+                //       macOS does not let the app use the microphone and the camera
+                entitlementsFile.set(iconsRoot.resolve("runtime-entitlements.plist"))
                 runtimeEntitlementsFile.set(iconsRoot.resolve("runtime-entitlements.plist"))
                 infoPlist {
                     extraKeysRawXml = macExtraPlistKeys
