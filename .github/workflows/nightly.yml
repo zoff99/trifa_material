@@ -319,6 +319,82 @@ jobs:
 
 
 
+  build-macos-arm64-nightly-artifact:
+    name: Nightly Artifact macOS arm64 Build
+    runs-on: macos-15
+    needs: [update-nightly-tag]
+    if: |
+      always() &&
+      (needs.update-nightly-tag.result == 'success' ||
+        needs.update-nightly-tag.result == 'skipped')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: show architecture
+        run:  uname -m
+
+      - name: Install Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: show java version
+        run:  java -version
+
+      - name: build package
+        run:  ./gradlew packageReleaseDistributionForCurrentOS
+
+      # HINT: the job must fail if this is not an arm64 app
+      - name: check app
+        run: |
+          app=$(ls -1d ./build/compose/binaries/main*/app/trifa_material.app | tail -1)
+          ls -al ./build/compose/binaries/main*/dmg/
+          lipo -archs "$app/Contents/MacOS/trifa_material"
+          test "$(lipo -archs "$app/Contents/MacOS/trifa_material")" = "arm64"
+          # this only shows the signature and what the app is allowed to do
+          codesign --verify --deep --strict --verbose=2 "$app" || echo "signature is not ok"
+          codesign --display --verbose=2 --entitlements - "$app" || echo "no signature"
+
+      - name: Rename artifact for nightly upload
+        run: |
+          cp -v ./build/compose/binaries/main*/dmg/trifa_material-*.dmg trifa-material_nightly-macos-arm64.dmg
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: trifa-material_nightly-macos-arm64.dmg
+          path: trifa-material_nightly-macos-arm64.dmg
+
+      - name: Rename artifact for release upload
+        if: contains(github.ref, 'refs/tags/v')
+        run: |
+          cp -v ./build/compose/binaries/main*/dmg/trifa_material-*.dmg trifa-material-macos-arm64.dmg
+      - name: Upload to versioned release
+        if: contains(github.ref, 'refs/tags/v')
+        uses: ncipollo/release-action@v1
+        with:
+          allowUpdates: true
+          draft: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: "trifa-material-macos-arm64.dmg"
+
+      - name: Upload to nightly release
+        uses: ncipollo/release-action@v1
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        with:
+          allowUpdates: true
+          tag: nightly
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          prerelease: true
+          replacesArtifacts: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: "trifa-material_nightly-macos-arm64.dmg"
+
+
+
   build-windows-nightly-artifact:
     name: Nightly Artifact Windows Build
     runs-on: windows-latest
